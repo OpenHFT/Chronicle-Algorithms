@@ -105,21 +105,19 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         return offset + ((bitIndex >> 6) << 3);
     }
 
-    private boolean checkIndex(long bitIndex) {
+    private void checkIndex(long bitIndex) {
         if (bitIndex < 0 || (bitIndex >> 6) >= longLength) {
             throw new IndexOutOfBoundsException(
                     "index: " + bitIndex + ", logical size: " + LONGS.toBits(longLength));
         }
-        return true;
     }
 
-    private boolean checkFromTo(long fromIndex, long exclusiveToIndex, long toLongIndex) {
-        if (fromIndex < 0 || fromIndex > exclusiveToIndex || toLongIndex >= longLength) {
+    private void checkFromTo(long fromIndex, long exclusiveToIndex) {
+        if (fromIndex < 0 || fromIndex > exclusiveToIndex || exclusiveToIndex > logicalSize()) {
             throw new IndexOutOfBoundsException(
                     "index range: [" + fromIndex + ", " + exclusiveToIndex + "), " +
                             "logical size: " + LONGS.toBits(longLength));
         }
-        return true;
     }
 
     private <T> long readLong(Access<T> access, T handle, long offset, long longIndex) {
@@ -142,7 +140,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
      */
     @Override
     public <T> void flip(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long byteIndex = byteWithThisBit(offset, bitIndex);
         long mask = singleBit(bitIndex);
         long l = access.readLong(handle, byteIndex);
@@ -167,7 +165,9 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -204,7 +204,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> void set(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);  // Ensure the bit index is within bounds
+        checkIndex(bitIndex);
         long byteIndex = byteWithThisBit(offset, bitIndex);  // Calculate the byte index for the bit
         long mask = singleBit(bitIndex);  // Create a mask for the specific bit
         long l = access.readLong(handle, byteIndex);  // Read the current value at the byte index
@@ -226,7 +226,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
      */
     @Override
     public <T> boolean setIfClear(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);  // Ensure the bit index is within bounds
+        checkIndex(bitIndex);
         long byteIndex = byteWithThisBit(offset, bitIndex);  // Calculate the byte index for the bit
         long mask = singleBit(bitIndex);  // Create a mask for the specific bit
         long l = access.readLong(handle, byteIndex);  // Read the current value at the byte index
@@ -254,7 +254,9 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);  // Calculate the long index for the start bit
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);  // Calculate the long index for the end bit
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);  // Ensure the range is valid
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -315,7 +317,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
      */
     @Override
     public <T> void clear(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);  // Ensure the bit index is within bounds
+        checkIndex(bitIndex);
         long byteIndex = byteWithThisBit(offset, bitIndex);  // Calculate the byte index for the bit
         long mask = singleBit(bitIndex);  // Create a mask for the specific bit
         long l = access.readLong(handle, byteIndex);  // Read the current value at the byte index
@@ -337,7 +339,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
      */
     @Override
     public <T> boolean clearIfSet(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);  // Ensure the bit index is within bounds
+        checkIndex(bitIndex);
         long byteIndex = byteWithThisBit(offset, bitIndex);  // Calculate the byte index for the bit
         long mask = singleBit(bitIndex);  // Create a mask for the specific bit
         long l = access.readLong(handle, byteIndex);  // Read the current value at the byte index
@@ -365,7 +367,9 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);  // Calculate the long index for the start bit
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);  // Calculate the long index for the end bit
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);  // Ensure the range is valid
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -417,7 +421,9 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);  // Calculate the long index for the start bit
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);  // Calculate the long index for the end bit
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);  // Ensure the range is valid
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return true;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -464,7 +470,9 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);  // Calculate the long index for the start bit
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);  // Calculate the long index for the end bit
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);  // Ensure the range is valid
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return true;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -519,7 +527,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
      */
     @Override
     public <T> boolean get(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);  // Ensure the bit index is within bounds
+        checkIndex(bitIndex);
         long byteIndex = byteWithThisBit(offset, bitIndex);  // Calculate the byte index for the bit
         long l = access.readLong(handle, byteIndex);  // Read the value at the byte index
         return (l & (singleBit(bitIndex))) != 0;  // Check if the specific bit is set
@@ -724,7 +732,7 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
                                     long fromIndex, long inclusiveToIndex) {
         long fromLongIndex = longWithThisBit(fromIndex);  // Calculate the long index for the start bit
         long toLongIndex = longWithThisBit(inclusiveToIndex);  // Calculate the long index for the end bit
-        assert checkFromTo(inclusiveToIndex, fromIndex + 1, toLongIndex);  // Ensure the range is valid
+        checkFromTo(inclusiveToIndex, fromIndex + 1);  // Ensure the range is valid
         if (fromLongIndex >= longLength) {
             fromLongIndex = longLength - 1;  // Adjust the start index if out of bounds
             fromIndex = logicalSize() - 1;

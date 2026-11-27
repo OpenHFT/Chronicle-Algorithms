@@ -83,14 +83,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
      * Checks if the bit index is within bounds.
      *
      * @param bitIndex the bit index to check
-     * @return {@code true} if the bit index is within bounds, {@code false} otherwise
      */
-    private boolean checkIndex(long bitIndex) {
+    private void checkIndex(long bitIndex) {
         if (bitIndex < 0 || (bitIndex >> 6) >= longLength) {
             throw new IndexOutOfBoundsException(
                     "index: " + bitIndex + ", logical size: " + LONGS.toBits(longLength));
         }
-        return true;
     }
 
     /**
@@ -98,21 +96,18 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
      *
      * @param fromIndex        the starting index (inclusive)
      * @param exclusiveToIndex the ending index (exclusive)
-     * @param toLongIndex      the long index to check
-     * @return {@code true} if the indices are within bounds, {@code false} otherwise
      */
-    private boolean checkFromTo(long fromIndex, long exclusiveToIndex, long toLongIndex) {
-        if (fromIndex < 0 || fromIndex > exclusiveToIndex || toLongIndex >= longLength) {
+    private void checkFromTo(long fromIndex, long exclusiveToIndex) {
+        if (fromIndex < 0 || fromIndex > exclusiveToIndex || exclusiveToIndex > logicalSize()) {
             throw new IndexOutOfBoundsException(
                     "index range: [" + fromIndex + ", " + exclusiveToIndex + "), " +
                             "logical size: " + LONGS.toBits(longLength));
         }
-        return true;
     }
 
     @Override
     public <T> void flip(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long longIndex = longWithThisBit(bitIndex);
         long byteIndex = firstByte(offset, longIndex);
         // only 6 lowest-order bits used, JLS 15.19
@@ -132,7 +127,9 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -193,7 +190,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> void set(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long longIndex = longWithThisBit(bitIndex);
         long byteIndex = firstByte(offset, longIndex);
         long mask = singleBit(bitIndex);
@@ -210,7 +207,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> boolean setIfClear(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long longIndex = longWithThisBit(bitIndex);
         long byteIndex = firstByte(offset, longIndex);
         long mask = singleBit(bitIndex);
@@ -231,7 +228,9 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -288,7 +287,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> void clear(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long longIndex = longWithThisBit(bitIndex);
         long byteIndex = firstByte(offset, longIndex);
         long mask = singleBit(bitIndex);
@@ -305,7 +304,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> boolean clearIfSet(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long longIndex = longWithThisBit(bitIndex);
         long byteIndex = firstByte(offset, longIndex);
         long mask = singleBit(bitIndex);
@@ -326,7 +325,9 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);
         long toIndex = exclusiveToIndex - 1;
         long toLongIndex = longWithThisBit(toIndex);
-        assert checkFromTo(fromIndex, exclusiveToIndex, toLongIndex);
+        checkFromTo(fromIndex, exclusiveToIndex);
+        if (fromIndex == exclusiveToIndex)
+            return;
 
         if (fromLongIndex != toLongIndex) {
             long firstFullLongIndex = fromLongIndex;
@@ -381,7 +382,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> boolean get(Access<T> access, T handle, long offset, long bitIndex) {
-        assert checkIndex(bitIndex);
+        checkIndex(bitIndex);
         long longIndex = longWithThisBit(bitIndex);
         long l = readVolatileLong(access, handle, offset, longIndex);
         return (l & (singleBit(bitIndex))) != 0; // Check if the bit is set
