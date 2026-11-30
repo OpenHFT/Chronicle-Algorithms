@@ -50,6 +50,14 @@ class BitSetFrameAccessBoundaryTest {
         }
     }
 
+    @Test void largeRunsRejectNegativeStartsBeforeAccess() {
+        BitSetFrame frame = new SingleThreadedFlatBitSetFrame(128);
+        assertThrows(IndexOutOfBoundsException.class,
+                () -> frame.setNextNContinuousClearBits(noAccess, null, 0, -1, 65));
+        assertEquals(-1L, frame.setNextNContinuousClearBits(noAccess, null, 0, 64, 65));
+        assertEquals(-1L, frame.setNextNContinuousClearBits(noAccess, null, 0, Long.MAX_VALUE, 65));
+    }
+
     @Test void nativeStorageValidAndBoundaryAccesses() {
         long address = OS.memory().allocate(16);
         try {
@@ -57,6 +65,14 @@ class BitSetFrameAccessBoundaryTest {
             Access<Object> nativeAccess = NativeAccess.instance();
             for (BitSetFrame frame : new BitSetFrame[] {
                     new SingleThreadedFlatBitSetFrame(128), new ConcurrentFlatBitSetFrame(128)}) {
+                frame.setRange(nativeAccess, null, address, 0, frame.logicalSize());
+                assertEquals(128L, frame.cardinality(nativeAccess, null, address));
+                frame.clearRange(nativeAccess, null, address, 0, frame.logicalSize());
+                assertEquals(0L, frame.cardinality(nativeAccess, null, address));
+                if (frame instanceof SingleThreadedFlatBitSetFrame) {
+                    assertEquals(63L, frame.setNextNContinuousClearBits(nativeAccess, null, address, 63, 65));
+                    assertEquals(65L, frame.cardinality(nativeAccess, null, address));
+                }
                 frame.clearAll(nativeAccess, null, address);
                 frame.setRange(nativeAccess, null, address, 60, 68);
                 assertTrue(frame.get(nativeAccess, null, address, 60));

@@ -733,10 +733,6 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
         long fromLongIndex = longWithThisBit(fromIndex);  // Calculate the long index for the start bit
         long toLongIndex = longWithThisBit(inclusiveToIndex);  // Calculate the long index for the end bit
         checkFromTo(inclusiveToIndex, fromIndex + 1);  // Ensure the range is valid
-        if (fromLongIndex >= longLength) {
-            fromLongIndex = longLength - 1;  // Adjust the start index if out of bounds
-            fromIndex = logicalSize() - 1;
-        }
         if (fromLongIndex != toLongIndex) {
             // << ~fromIndex === << (63 - (fromIndex & 63))
             long l = readLong(access, handle, offset, fromLongIndex) << ~fromIndex;
@@ -1041,12 +1037,13 @@ public final class SingleThreadedFlatBitSetFrame implements BitSetFrame {
      */
     private <T> long setNextManyContinuousClearBits(Access<T> access, T handle, long offset,
                                                     long fromIndex, int numberOfBits) {
-        long size = logicalSize();
+        checkFromIndex(fromIndex);
+        long lastPossibleStart = logicalSize() - numberOfBits;
         long testFromIndex = fromIndex;
         while (true) {
-            long limit = fromIndex + numberOfBits;
-            if (limit > size)
+            if (fromIndex > lastPossibleStart)
                 return NOT_FOUND;
+            long limit = fromIndex + numberOfBits;
             long needToBeZerosUntil = limit - 1;
             long lastSetBit =
                     previousSetBit(access, handle, offset, needToBeZerosUntil, testFromIndex);
