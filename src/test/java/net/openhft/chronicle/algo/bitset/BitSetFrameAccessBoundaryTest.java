@@ -22,6 +22,26 @@ class BitSetFrameAccessBoundaryTest {
             assertThrows(IndexOutOfBoundsException.class, () -> frame.get(noAccess, null, 0, 64));
             assertThrows(IndexOutOfBoundsException.class, () -> frame.setRange(noAccess, null, 0, 64, 65));
             assertThrows(IndexOutOfBoundsException.class, () -> frame.clearRange(noAccess, null, 0, 9, 8));
+            for (long index : new long[] {-1, frame.logicalSize()}) {
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.flip(noAccess, null, 0, index));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.set(noAccess, null, 0, index));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.set(noAccess, null, 0, index, false));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.setIfClear(noAccess, null, 0, index));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.clearIfSet(noAccess, null, 0, index));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.clear(noAccess, null, 0, index));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.get(noAccess, null, 0, index));
+            }
+            assertThrows(IndexOutOfBoundsException.class, () -> frame.flipRange(noAccess, null, 0, -1, 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> frame.setRange(noAccess, null, 0, 1, 65, true));
+            if (frame instanceof ConcurrentFlatBitSetFrame) {
+                assertThrows(UnsupportedOperationException.class, () -> frame.isRangeSet(noAccess, null, 0, 64, 64));
+                assertThrows(UnsupportedOperationException.class, () -> frame.isRangeClear(noAccess, null, 0, 64, 64));
+            } else {
+                assertTrue(frame.isRangeSet(noAccess, null, 0, 64, 64));
+                assertTrue(frame.isRangeClear(noAccess, null, 0, 64, 64));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.isRangeSet(noAccess, null, 0, 64, 65));
+                assertThrows(IndexOutOfBoundsException.class, () -> frame.isRangeClear(noAccess, null, 0, -1, 0));
+            }
             for (int position : new int[] {0, 19, 64}) {
                 frame.setRange(noAccess, null, 0, position, position);
                 frame.flipRange(noAccess, null, 0, position, position);

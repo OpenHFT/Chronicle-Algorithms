@@ -37,7 +37,8 @@ public interface BitSet {
      * @param toIndex   index after the last bit to flip
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
+     *                                   An empty range within these bounds changes no bits.
      */
     void flipRange(long fromIndex, long toIndex);
 
@@ -96,7 +97,8 @@ public interface BitSet {
      * @param toIndex   index after the last bit to be set
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
+     *                                   An empty range within these bounds changes no bits.
      */
     void setRange(long fromIndex, long toIndex);
 
@@ -125,7 +127,8 @@ public interface BitSet {
      * @param value     value to set the selected bits to
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
+     *                                   An empty range within these bounds changes no bits.
      */
     default void setRange(long fromIndex, long toIndex, boolean value) {
         if (value) {
@@ -152,7 +155,8 @@ public interface BitSet {
      * @param toIndex   index after the last bit to be cleared
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
+     *                                   An empty range within these bounds changes no bits.
      */
     void clearRange(long fromIndex, long toIndex);
 
