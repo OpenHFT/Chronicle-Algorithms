@@ -158,8 +158,15 @@ Checked buffer and character-sequence accessors reject offsets whose index canno
 * **Native memory** – Direct access via `Unsafe`.
 * **ByteBuffer** – Both heap and direct `ByteBuffer`s.
 * **Arrays** – All primitive array types (`byte[]`, `long[]`, `int[]`, etc.).
-* **CharSequence/String** – Efficient access to `String` internals (including compact strings in Java 9+).
+* **CharSequence/String** – `String` chars, read from the `char[]` value on Java 8 and through `CharSequence` on Java 9+ (compact strings).
 * **BytesStore** – Chronicle Bytes abstractions.
+
+On Java 9 and later, `hashChars(String)` and the String accessor hash the same
+characters as the corresponding `char[]` range, in native byte order.
+If you persisted hashes of compact Latin-1 strings, rebuild the index from the
+original keys before querying it with this version. This applies to short keys
+even when their old hash appeared repeatable. Java 8 and UTF-16 String hashes
+retain their previous values.
 
 ## [source,java,opts=novalidate]
 
