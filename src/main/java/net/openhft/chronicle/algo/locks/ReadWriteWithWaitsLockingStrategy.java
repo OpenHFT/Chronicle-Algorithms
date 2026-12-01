@@ -14,7 +14,10 @@ import net.openhft.chronicle.algo.bytes.Access;
 public interface ReadWriteWithWaitsLockingStrategy extends ReadWriteLockingStrategy {
 
     /**
-     * Registers a wait at the specified offset.
+     * Registers a writer wait at the specified offset. A successful
+     * {@link #tryWriteLockAndDeregisterWait} or {@link #tryUpgradeReadToWriteLockAndDeregisterWait}
+     * consumes one registration. Call {@link #deregisterWait} when abandoning the attempt.
+     * An outstanding registration can keep new readers from acquiring the lock.
      *
      * @param access the access object used to manipulate the lock state
      * @param t      the target object
@@ -41,7 +44,7 @@ public interface ReadWriteWithWaitsLockingStrategy extends ReadWriteLockingStrat
      * @param offset the offset at which to attempt the write lock acquisition and wait deregistration
      * @param <T>    the type of the target object
      * @return {@code true} if the write lock was successfully acquired and the wait deregistered,
-     * {@code false} otherwise
+     * {@code false} if the attempt failed and the wait remains registered
      */
     <T> boolean tryWriteLockAndDeregisterWait(Access<T> access, T t, long offset);
 
@@ -53,7 +56,8 @@ public interface ReadWriteWithWaitsLockingStrategy extends ReadWriteLockingStrat
      * @param offset the offset at which to attempt the lock upgrade and wait deregistration
      * @param <T>    the type of the target object
      * @return {@code true} if the lock was successfully upgraded and the wait deregistered,
-     * {@code false} otherwise
+     * {@code false} if the attempt failed and the wait remains registered
+     * @throws UnsupportedOperationException for {@link VanillaReadWriteWithWaitsLockingStrategy}, with the wait still registered
      */
     <T> boolean tryUpgradeReadToWriteLockAndDeregisterWait(
             Access<T> access, T t, long offset);
