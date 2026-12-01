@@ -106,6 +106,7 @@ public interface BitSet {
      * @param fromIndex index of the first bit to check
      * @param toIndex   index after the last bit to check
      * @return {@code true} if all bits in the range are set to {@code true}, {@code false} otherwise
+     * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
      */
     boolean isRangeSet(long fromIndex, long toIndex);
 
@@ -161,6 +162,7 @@ public interface BitSet {
      * @param fromIndex index of the first bit to check
      * @param toIndex   index after the last bit to check
      * @return {@code true} if all bits in the range are cleared, {@code false} otherwise
+     * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
      */
     boolean isRangeClear(long fromIndex, long toIndex);
 

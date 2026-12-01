@@ -13,11 +13,9 @@ import static net.openhft.chronicle.algo.MemoryUnit.LONGS;
 import static net.openhft.chronicle.algo.bitset.SingleThreadedFlatBitSetFrame.*;
 
 /**
- * Direct bit set frame that mirrors {@link SingleThreadedFlatBitSetFrame} operations but performs
- * all mutations with CAS, making it safe to share across threads.
- * <p>
- * Bounds checks mirror the single threaded implementation, while read/modify/write loops use
- * volatile reads and compare-and-swap to protect against concurrent updates.
+ * A bit set frame over shared storage with compare-and-swap updates to individual bits.
+ * A range operation can update multiple words. Concurrent readers may observe an
+ * intermediate state before the whole range has been updated.
  */
 public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     private final long longLength;
