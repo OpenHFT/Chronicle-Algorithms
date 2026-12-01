@@ -4,9 +4,19 @@
 package net.openhft.chronicle.algo.hashing;
 
 import net.openhft.chronicle.algo.bytes.Accessor;
+import net.openhft.chronicle.core.Jvm;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 /**
  * {@link LongHashFunction#hashChars(String)} must hash the chars of the String, the same as the
@@ -81,5 +91,54 @@ class StringHashCharsTest {
     void emptyAndShortKeysMatchTheirCharArrays() {
         for (String key : new String[]{"", "a", "ab", "caf", "caf\u00e9"})
             assertSameAsCharArray(key);
+    }
+
+    @Test
+    void builtInsCheckUtf16SlicesBeforeHashing() {
+        String wide = "x\ud83d\udca1\u1234y";
+        for (LongHashFunction hash : functions()) {
+            assertEquals(hash.hashChars(wide.toCharArray(), 1, 3), hash.hashChars(wide, 1, 3));
+            assertEquals(hash.hashChars(new char[0]), hash.hashChars(wide, wide.length(), 0));
+            assertThrows(IndexOutOfBoundsException.class, () -> hash.hashChars(wide, 1, Integer.MAX_VALUE));
+            assertThrows(IndexOutOfBoundsException.class, () -> hash.hashChars(wide, 4, 2));
+        }
+    }
+
+    @Test
+    void customHashCanNestWithoutReceivingTheStringsByteArray() {
+        String outer = "outer \u03a9";
+        String inner = "inner \u03a3";
+        LongHashFunction builtIn = LongHashFunction.city_1_1(31, 37);
+        LongHashFunction custom = mock(LongHashFunction.class, invocation -> {
+            if (invocation.getMethod().getName().equals("hash")
+                    && invocation.getMethod().getParameterTypes()[0] == Object.class) {
+                if (Jvm.isJava9Plus())
+                    assertSame(outer, invocation.getArguments()[0]);
+                return builtIn.hashChars(inner);
+            }
+            return invocation.callRealMethod();
+        });
+        assertEquals(builtIn.hashChars(inner.toCharArray()), custom.hashChars(outer));
+    }
+
+    @Test
+    void sharedSeededHashReadsIndependentStringsAcrossThreads() throws Exception {
+        LongHashFunction hash = LongHashFunction.xx_r39(19);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Void> latin = () -> checkSharedHash(hash, LATIN1_ACCENTED);
+            Callable<Void> wide = () -> checkSharedHash(hash, UTF16);
+            for (Future<Void> result : threads.invokeAll(asList(latin, wide)))
+                result.get();
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    private static Void checkSharedHash(LongHashFunction hash, String value) {
+        long expected = hash.hashChars(value.toCharArray());
+        for (int i = 0; i < 1000; i++)
+            assertEquals(expected, hash.hashChars(value));
+        return null;
     }
 }

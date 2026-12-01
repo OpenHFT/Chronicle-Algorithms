@@ -281,7 +281,7 @@ class XxHash_r39 {
     /**
      * Provides a LongHashFunction implementation using the xxHash algorithm without a seed.
      */
-    private static class AsLongHashFunction extends LongHashFunction {
+    private static class AsLongHashFunction extends LongHashFunction implements NativeUtf16.BuiltIn {
         public static final AsLongHashFunction SEEDLESS_INSTANCE = new AsLongHashFunction();
         private static final long serialVersionUID = 0L;
 

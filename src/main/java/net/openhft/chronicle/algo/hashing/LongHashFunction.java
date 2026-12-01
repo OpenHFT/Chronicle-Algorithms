@@ -419,6 +419,11 @@ public abstract class LongHashFunction implements Serializable {
      */
     public long hashChars(@NotNull String input, int off, int len) {
         checkArrayOffs(input.length(), off, len);
+        if (this instanceof NativeUtf16.BuiltIn) {
+            byte[] bytes = NativeUtf16.bytes(input);
+            if (bytes != null)
+                return hashBytes(bytes, off * 2, len * 2);
+        }
         return hash(stringAccessor(), input, off, len);
     }
 

@@ -380,7 +380,7 @@ class CityHash_1_1 {
     /**
      * Nested static class for providing a LongHashFunction without a seed.
      */
-    private static class AsLongHashFunction extends LongHashFunction {
+    private static class AsLongHashFunction extends LongHashFunction implements NativeUtf16.BuiltIn {
         public static final AsLongHashFunction INSTANCE = new AsLongHashFunction();
         private static final long serialVersionUID = 0L;
         private static final int FIRST_SHORT_BYTE_SHIFT = NATIVE_LITTLE_ENDIAN ? 0 : 8;
