@@ -24,7 +24,7 @@ interface ByteBufferAccessor<T> extends Accessor.Full<ByteBuffer, T> {
      */
     static ByteBufferAccessor<?> unchecked(ByteBuffer buffer) {
         if (buffer.isDirect())
-            return Direct.INSTANCE;
+            return buffer.isReadOnly() ? Direct.READ_ONLY : Direct.INSTANCE;
         return buffer.hasArray() ? Heap.INSTANCE : Generic.INSTANCE;
     }
 
@@ -41,7 +41,14 @@ interface ByteBufferAccessor<T> extends Accessor.Full<ByteBuffer, T> {
      * Accessor implementation for direct {@link ByteBuffer}.
      */
     enum Direct implements ByteBufferAccessor<Void> {
-        INSTANCE;
+        INSTANCE(NativeAccess.instance()),
+        READ_ONLY(ReadOnlyDirectAccess.INSTANCE);
+
+        private final Access<Void> access;
+
+        Direct(Access<Void> access) {
+            this.access = access;
+        }
 
         /**
          * Returns the {@link Access} instance for direct ByteBuffer.
@@ -50,7 +57,7 @@ interface ByteBufferAccessor<T> extends Accessor.Full<ByteBuffer, T> {
          */
         @Override
         public Access<Void> access() {
-            return NativeAccess.instance();
+            return access;
         }
 
         /**

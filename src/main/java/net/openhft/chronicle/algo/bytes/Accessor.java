@@ -31,7 +31,9 @@ public interface Accessor<S, T, A extends AccessCommon<T>> {
     }
 
     /**
-     * Returns an instance of ByteBufferAccessor for an unchecked ByteBuffer.
+     * Returns an accessor for the supplied buffer. Direct buffers use native byte order
+     * and offsets relative to their capacity. For a read-only direct buffer the accessor
+     * rejects writes while preserving scalar and volatile reads.
      *
      * @param buffer the ByteBuffer
      * @return an instance of ByteBufferAccessor
