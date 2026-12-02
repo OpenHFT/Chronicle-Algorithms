@@ -22,6 +22,20 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
     private ByteBufferAccess() {
     }
 
+    // The caller checks both complete ranges and the byte order once before this loop.
+    static boolean equalRange(ByteBuffer left, int from, ByteBuffer right, int to, int length) {
+        int i = 0;
+        for (; i <= length - Long.BYTES; i += Long.BYTES) {
+            if (left.getLong(from + i) != right.getLong(to + i))
+                return false;
+        }
+        for (; i < length; i++) {
+            if (left.get(from + i) != right.get(to + i))
+                return false;
+        }
+        return true;
+    }
+
     /**
      * Converts a long offset to a buffer index without truncation.
      *

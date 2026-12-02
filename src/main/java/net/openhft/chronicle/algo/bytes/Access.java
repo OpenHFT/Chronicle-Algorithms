@@ -109,6 +109,13 @@ public interface Access<T> extends ReadAccess<T>, WriteAccess<T> {
                                      final U handle2,
                                      final long offset2,
                                      final long len) {
+        if (len >= Long.BYTES && access1 == ByteBufferAccess.INSTANCE && access2 == ByteBufferAccess.INSTANCE) {
+            ByteBuffer left = (ByteBuffer) handle1;
+            ByteBuffer right = (ByteBuffer) handle2;
+            if (left.order() == right.order() && offset1 >= 0 && offset2 >= 0
+                    && len <= left.limit() - offset1 && len <= right.limit() - offset2)
+                return ByteBufferAccess.equalRange(left, (int) offset1, right, (int) offset2, (int) len);
+        }
         boolean reverse = len > 1 && access1.byteOrder(handle1) != access2.byteOrder(handle2);
         long i = 0;
         while (len - i >= 8L) {
