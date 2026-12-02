@@ -8,6 +8,7 @@ import net.openhft.chronicle.algo.bytes.ReadAccess;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.Serializable;
+import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
@@ -15,6 +16,7 @@ import static java.nio.ByteOrder.LITTLE_ENDIAN;
 import static java.nio.ByteOrder.nativeOrder;
 import static net.openhft.chronicle.algo.bytes.Access.nativeAccess;
 import static net.openhft.chronicle.algo.bytes.Accessor.*;
+import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
 
 /**
  * Hash function producing {@code long}-valued result from byte sequences of any length and
@@ -57,6 +59,24 @@ import static net.openhft.chronicle.algo.bytes.Accessor.*;
 public abstract class LongHashFunction implements Serializable {
     static final boolean NATIVE_LITTLE_ENDIAN = nativeOrder() == LITTLE_ENDIAN;
     private static final long serialVersionUID = 0L;
+    private static final long BYTE_BUFFER_HB_OFFSET;
+    private static final long BYTE_BUFFER_OFFSET_OFFSET;
+
+    static {
+        long hbOffset = -1L;
+        long offsetOffset = -1L;
+        try {
+            Field hbField = ByteBuffer.class.getDeclaredField("hb");
+            Field offsetField = ByteBuffer.class.getDeclaredField("offset");
+            hbOffset = MEMORY.objectFieldOffset(hbField);
+            offsetOffset = MEMORY.objectFieldOffset(offsetField);
+        } catch (Throwable ignore) {
+            hbOffset = -1L;
+            offsetOffset = -1L;
+        }
+        BYTE_BUFFER_HB_OFFSET = hbOffset;
+        BYTE_BUFFER_OFFSET_OFFSET = offsetOffset;
+    }
 
     /**
      * Constructor for use in subclasses.
@@ -315,7 +335,7 @@ public abstract class LongHashFunction implements Serializable {
      * Returns the hash code for the specified subsequence of the given {@code ByteBuffer}.
      *
      * <p>This method doesn't alter the state (mark, position, limit or order) of the given
-     * {@code ByteBuffer}.
+     * {@code ByteBuffer}. Direct, heap and read-only buffers are all supported.
      *
      * @param input the buffer to read bytes from
      * @param off   index of the first {@code byte} in the subsequence to hash
@@ -326,6 +346,15 @@ public abstract class LongHashFunction implements Serializable {
      */
     public long hashBytes(@NotNull ByteBuffer input, int off, int len) {
         checkArrayOffs(input.capacity(), off, len);
+        if (!input.isDirect() && !input.hasArray() && BYTE_BUFFER_HB_OFFSET >= 0) {
+            byte[] hb = MEMORY.getObject(input, BYTE_BUFFER_HB_OFFSET);
+            if (hb != null) {
+                int arrayOffset = MEMORY.readInt(input, BYTE_BUFFER_OFFSET_OFFSET);
+                if (arrayOffset >= 0 && (long) arrayOffset + input.capacity() <= hb.length) {
+                    return hash(byteArrayAccessor(), hb, arrayOffset + off, len);
+                }
+            }
+        }
         return hash(uncheckedByteBufferAccessor(input), input, off, len);
     }
 

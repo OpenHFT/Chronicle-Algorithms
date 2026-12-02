@@ -16,12 +16,16 @@ interface ByteBufferAccessor<T> extends Accessor.Full<ByteBuffer, T> {
 
     /**
      * Returns a ByteBufferAccessor based on whether the buffer is direct or heap-based.
+     * A heap buffer whose array is not accessible, such as a read-only heap buffer, uses the
+     * {@link #checked() generic} accessor, which reads through the buffer's own methods.
      *
      * @param buffer the ByteBuffer to be accessed
      * @return a ByteBufferAccessor for the given buffer
      */
     static ByteBufferAccessor<?> unchecked(ByteBuffer buffer) {
-        return buffer.isDirect() ? Direct.INSTANCE : Heap.INSTANCE;
+        if (buffer.isDirect())
+            return Direct.INSTANCE;
+        return buffer.hasArray() ? Heap.INSTANCE : Generic.INSTANCE;
     }
 
     /**
