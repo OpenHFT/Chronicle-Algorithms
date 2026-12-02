@@ -75,17 +75,21 @@ public interface Access<T> extends ReadAccess<T>, WriteAccess<T> {
         // If the source and target are the same and the offsets are the same, no need to copy
         if (targetAccess == sourceAccess && target == source && targetOffset == sourceOffset)
             return;
+        boolean reverse = len > 1 && sourceAccess.byteOrder(source) != targetAccess.byteOrder(target);
         long i = 0;
         while (len - i >= 8L) {
-            targetAccess.writeLong(target, targetOffset + i, sourceAccess.readLong(source, sourceOffset + i));
+            long value = sourceAccess.readLong(source, sourceOffset + i);
+            targetAccess.writeLong(target, targetOffset + i, reverse ? Long.reverseBytes(value) : value);
             i += 8L;
         }
         if (len - i >= 4L) {
-            targetAccess.writeInt(target, targetOffset + i, sourceAccess.readInt(source, sourceOffset + i));
+            int value = sourceAccess.readInt(source, sourceOffset + i);
+            targetAccess.writeInt(target, targetOffset + i, reverse ? Integer.reverseBytes(value) : value);
             i += 4L;
         }
         if (len - i >= 2L) {
-            targetAccess.writeShort(target, targetOffset + i, sourceAccess.readShort(source, sourceOffset + i));
+            short value = sourceAccess.readShort(source, sourceOffset + i);
+            targetAccess.writeShort(target, targetOffset + i, reverse ? Short.reverseBytes(value) : value);
             i += 2L;
         }
         if (i < len) {
@@ -105,19 +109,23 @@ public interface Access<T> extends ReadAccess<T>, WriteAccess<T> {
                                      final U handle2,
                                      final long offset2,
                                      final long len) {
+        boolean reverse = len > 1 && access1.byteOrder(handle1) != access2.byteOrder(handle2);
         long i = 0;
         while (len - i >= 8L) {
-            if (access1.readLong(handle1, offset1 + i) != access2.readLong(handle2, offset2 + i))
+            long value = access1.readLong(handle1, offset1 + i);
+            if ((reverse ? Long.reverseBytes(value) : value) != access2.readLong(handle2, offset2 + i))
                 return false;
             i += 8L;
         }
         if (len - i >= 4L) {
-            if (access1.readInt(handle1, offset1 + i) != access2.readInt(handle2, offset2 + i))
+            int value = access1.readInt(handle1, offset1 + i);
+            if ((reverse ? Integer.reverseBytes(value) : value) != access2.readInt(handle2, offset2 + i))
                 return false;
             i += 4L;
         }
         if (len - i >= 2L) {
-            if (access1.readShort(handle1, offset1 + i) != access2.readShort(handle2, offset2 + i))
+            short value = access1.readShort(handle1, offset1 + i);
+            if ((reverse ? Short.reverseBytes(value) : value) != access2.readShort(handle2, offset2 + i))
                 return false;
             i += 2L;
         }
