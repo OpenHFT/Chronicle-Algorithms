@@ -364,8 +364,11 @@ public abstract class LongHashFunction implements Serializable {
      * @param address the address of the first byte to hash
      * @param len     length of the byte sequence to hash
      * @return hash code for the specified byte sequence
+     * @throws IllegalArgumentException if {@code len < 0}
      */
     public long hashMemory(long address, long len) {
+        if (len < 0)
+            throw new IllegalArgumentException("len: " + len);
         return unsafeHash(null, address, len);
     }
 
