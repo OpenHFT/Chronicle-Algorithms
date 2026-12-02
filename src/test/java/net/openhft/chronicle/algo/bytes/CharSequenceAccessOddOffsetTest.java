@@ -11,6 +11,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
 
 /**
  * {@link CharSequenceAccess} presents a {@link CharSequence} as its UTF-16 bytes in the chosen byte
@@ -18,6 +20,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * the middle of a char.
  */
 class CharSequenceAccessOddOffsetTest {
+
+    @Test
+    void wideCharacterIndexIsRejectedBeforeReadingTheSequence() {
+        CharSequence sequence = mock(CharSequence.class);
+        for (ByteOrder order : new ByteOrder[]{ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN}) {
+            ReadAccess<CharSequence> access = Accessor.checkedCharSequenceAccess(order).access();
+            assertThrows(IndexOutOfBoundsException.class,
+                    () -> access.readChar(sequence, Long.MAX_VALUE - 1));
+        }
+    }
     // non-ASCII chars so that both bytes of each char are non-zero and distinct
     private static final String TEXT = "\u0141\u0263\u0385\u04a7\u05c9\u06eb\u070d\u082f\u0951\u0a73";
 

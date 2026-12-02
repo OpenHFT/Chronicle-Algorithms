@@ -34,13 +34,18 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
     }
 
     /**
-     * Converts the given offset to an index.
+     * Converts the given byte offset to a char index without truncation.
      *
      * @param offset the offset
      * @return the index
+     * @throws IndexOutOfBoundsException if the char index is outside the int range
      */
     private static int ix(long offset) {
-        return (int) (offset >> 1);
+        long i = offset >> 1;
+        int index = (int) i;
+        if (index != i)
+            throw new IndexOutOfBoundsException("offset " + offset + " is outside the int range");
+        return index;
     }
 
     /**

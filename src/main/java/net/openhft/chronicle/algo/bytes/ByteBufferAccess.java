@@ -10,6 +10,8 @@ import java.nio.ByteOrder;
  * {@link Access} implementation that reads and writes directly against a {@link ByteBuffer}.
  * <p>
  * Offsets are treated as absolute positions; callers should configure buffer order as required.
+ * Offsets outside the {@code int} range are rejected with an {@link IndexOutOfBoundsException}
+ * rather than being truncated to an in-range index.
  */
 final class ByteBufferAccess implements Access<ByteBuffer> {
 
@@ -21,6 +23,20 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
     }
 
     /**
+     * Converts a long offset to a buffer index without truncation.
+     *
+     * @param offset the offset within the buffer
+     * @return the offset as an int
+     * @throws IndexOutOfBoundsException if the offset is outside the int range
+     */
+    private static int idx(long offset) {
+        int index = (int) offset;
+        if (index != offset)
+            throw new IndexOutOfBoundsException("offset " + offset + " is outside the int range");
+        return index;
+    }
+
+    /**
      * Reads a byte from the given {@link ByteBuffer} at the specified offset.
      *
      * @param buffer the ByteBuffer to read from
@@ -29,7 +45,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public byte readByte(ByteBuffer buffer, long offset) {
-        return buffer.get((int) offset);
+        return buffer.get(idx(offset));
     }
 
     /**
@@ -41,7 +57,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public short readShort(ByteBuffer buffer, long offset) {
-        return buffer.getShort((int) offset);
+        return buffer.getShort(idx(offset));
     }
 
     /**
@@ -53,7 +69,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public char readChar(ByteBuffer buffer, long offset) {
-        return buffer.getChar((int) offset);
+        return buffer.getChar(idx(offset));
     }
 
     /**
@@ -65,7 +81,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public int readInt(ByteBuffer buffer, long offset) {
-        return buffer.getInt((int) offset);
+        return buffer.getInt(idx(offset));
     }
 
     /**
@@ -77,7 +93,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public long readLong(ByteBuffer buffer, long offset) {
-        return buffer.getLong((int) offset);
+        return buffer.getLong(idx(offset));
     }
 
     /**
@@ -89,7 +105,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public float readFloat(ByteBuffer buffer, long offset) {
-        return buffer.getFloat((int) offset);
+        return buffer.getFloat(idx(offset));
     }
 
     /**
@@ -101,7 +117,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public double readDouble(ByteBuffer buffer, long offset) {
-        return buffer.getDouble((int) offset);
+        return buffer.getDouble(idx(offset));
     }
 
     /**
@@ -113,7 +129,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeByte(ByteBuffer buffer, long offset, byte i8) {
-        buffer.put((int) offset, i8);
+        buffer.put(idx(offset), i8);
     }
 
     /**
@@ -125,7 +141,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeShort(ByteBuffer buffer, long offset, short i) {
-        buffer.putShort((int) offset, i);
+        buffer.putShort(idx(offset), i);
     }
 
     /**
@@ -137,7 +153,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeChar(ByteBuffer buffer, long offset, char c) {
-        buffer.putChar((int) offset, c);
+        buffer.putChar(idx(offset), c);
     }
 
     /**
@@ -149,7 +165,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeInt(ByteBuffer buffer, long offset, int i) {
-        buffer.putInt((int) offset, i);
+        buffer.putInt(idx(offset), i);
     }
 
     /**
@@ -161,7 +177,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeLong(ByteBuffer buffer, long offset, long i) {
-        buffer.putLong((int) offset, i);
+        buffer.putLong(idx(offset), i);
     }
 
     /**
@@ -173,7 +189,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeFloat(ByteBuffer buffer, long offset, float d) {
-        buffer.putFloat((int) offset, d);
+        buffer.putFloat(idx(offset), d);
     }
 
     /**
@@ -185,7 +201,7 @@ final class ByteBufferAccess implements Access<ByteBuffer> {
      */
     @Override
     public void writeDouble(ByteBuffer buffer, long offset, double d) {
-        buffer.putDouble((int) offset, d);
+        buffer.putDouble(idx(offset), d);
     }
 
     /**
