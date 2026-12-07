@@ -8,7 +8,6 @@ import net.openhft.chronicle.core.Jvm;
 
 import static java.lang.Long.numberOfLeadingZeros;
 import static java.lang.Long.numberOfTrailingZeros;
-import static net.openhft.chronicle.algo.MemoryUnit.BITS;
 import static net.openhft.chronicle.algo.MemoryUnit.LONGS;
 import static net.openhft.chronicle.algo.bitset.SingleThreadedFlatBitSetFrame.*;
 
@@ -18,15 +17,38 @@ import static net.openhft.chronicle.algo.bitset.SingleThreadedFlatBitSetFrame.*;
  * intermediate state before the whole range has been updated.
  */
 public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
+    private final long logicalSize;
     private final long longLength;
+    private final long lastWordMask;
 
     /**
      * Constructs a {@code ConcurrentFlatBitSetFrame} with the specified logical size.
+     * Backing storage ({@link #sizeInBytes()}) is rounded up to the next 64-bit word while
+     * {@link #logicalSize()} and bounds checks enforce the caller's exact logical bit size.
      *
-     * @param logicalSize the logical size in bits
+     * @param logicalSize the logical size in bits; must be positive
+     * @throws IllegalArgumentException if {@code logicalSize <= 0}
      */
     public ConcurrentFlatBitSetFrame(long logicalSize) {
-        longLength = BITS.toLongs(logicalSize);
+        if (logicalSize <= 0) {
+            throw new IllegalArgumentException("Logical size should be positive, " +
+                    logicalSize + " given");
+        }
+        this.logicalSize = logicalSize;
+        this.longLength = ((logicalSize - 1) >>> 6) + 1;
+        this.lastWordMask = ALL_ONES >>> -logicalSize;
+    }
+
+    private long maskSetBits(long longIndex, long word) {
+        return longIndex == longLength - 1 ? word & lastWordMask : word;
+    }
+
+    private long maskClearBits(long longIndex, long word) {
+        return longIndex == longLength - 1 ? (~word) & lastWordMask : ~word;
+    }
+
+    private long maskForClearRunSearch(long longIndex, long word) {
+        return longIndex == longLength - 1 ? word | ~lastWordMask : word;
     }
 
     /**
@@ -85,9 +107,9 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
      * @param bitIndex the bit index to check
      */
     private void checkIndex(long bitIndex) {
-        if (bitIndex < 0 || (bitIndex >> 6) >= longLength) {
+        if (bitIndex < 0 || bitIndex >= logicalSize) {
             throw new IndexOutOfBoundsException(
-                    "index: " + bitIndex + ", logical size: " + LONGS.toBits(longLength));
+                    "index: " + bitIndex + ", logical size: " + logicalSize);
         }
     }
 
@@ -98,10 +120,10 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
      * @param exclusiveToIndex the ending index (exclusive)
      */
     private void checkFromTo(long fromIndex, long exclusiveToIndex) {
-        if (fromIndex < 0 || fromIndex > exclusiveToIndex || exclusiveToIndex > logicalSize()) {
+        if (fromIndex < 0 || fromIndex > exclusiveToIndex || exclusiveToIndex > logicalSize) {
             throw new IndexOutOfBoundsException(
                     "index range: [" + fromIndex + ", " + exclusiveToIndex + "), " +
-                            "logical size: " + LONGS.toBits(longLength));
+                            "logical size: " + logicalSize);
         }
     }
 
@@ -279,10 +301,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> void setAll(Access<T> access, T handle, long offset) {
-        // Set all bits to 1
-        for (long i = 0; i < longLength; i++) {
+        // Set all logical bits to 1, leaving any trailing padding bits clear
+        long lastLongIndex = longLength - 1;
+        for (long i = 0; i < lastLongIndex; i++) {
             access.writeOrderedLong(handle, firstByte(offset, i), ALL_ONES);
         }
+        access.writeOrderedLong(handle, firstByte(offset, lastLongIndex), lastWordMask);
     }
 
     @Override
@@ -403,15 +427,15 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     @Override
     public <T> long nextSetBit(Access<T> access, T handle, long offset, long fromIndex) {
         checkFromIndex(fromIndex);
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength)
+        if (fromIndex >= logicalSize)
             return NOT_FOUND;
-        long l = readVolatileLong(access, handle, offset, fromLongIndex) >>> fromIndex;
+        long fromLongIndex = longWithThisBit(fromIndex);
+        long l = maskSetBits(fromLongIndex, readVolatileLong(access, handle, offset, fromLongIndex)) >>> fromIndex;
         if (l != 0) {
             return fromIndex + numberOfTrailingZeros(l); // Return the index of the next set bit
         }
         for (long i = fromLongIndex + 1; i < longLength; i++) {
-            l = readLong(access, handle, offset, i);
+            l = maskSetBits(i, readLong(access, handle, offset, i));
             if (l != 0)
                 return firstBit(i) + numberOfTrailingZeros(l); // Return the index of the next set bit
         }
@@ -431,13 +455,13 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     @Override
     public <T> long clearNextSetBit(Access<T> access, T handle, long offset, long fromIndex) {
         checkFromIndex(fromIndex);
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength)
+        if (fromIndex >= logicalSize)
             return NOT_FOUND;
+        long fromLongIndex = longWithThisBit(fromIndex);
         long fromByteIndex = firstByte(offset, fromLongIndex);
         while (true) {
             long w = access.readVolatileLong(handle, fromByteIndex);
-            long l = w >>> fromIndex;
+            long l = maskSetBits(fromLongIndex, w) >>> fromIndex;
             if (l != 0) {
                 long indexOfSetBit = fromIndex + numberOfTrailingZeros(l);
                 long mask = singleBit(indexOfSetBit);
@@ -452,11 +476,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         for (long i = fromLongIndex + 1; i < longLength; i++) {
             long byteIndex = firstByte(offset, i);
             while (true) {
-                long l = access.readLong(handle, byteIndex);
+                long w = access.readLong(handle, byteIndex);
+                long l = maskSetBits(i, w);
                 if (l != 0) {
                     long indexOfSetBit = firstBit(i) + numberOfTrailingZeros(l);
                     long mask = singleBit(indexOfSetBit);
-                    if (access.compareAndSwapLong(handle, byteIndex, l, l ^ mask))
+                    if (access.compareAndSwapLong(handle, byteIndex, w, w ^ mask))
                         return indexOfSetBit; // Return the index of the cleared bit
                     Jvm.nanoPause();
                 } else {
@@ -470,15 +495,15 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     @Override
     public <T> long nextClearBit(Access<T> access, T handle, long offset, long fromIndex) {
         checkFromIndex(fromIndex);
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength)
+        if (fromIndex >= logicalSize)
             return NOT_FOUND;
-        long l = (~readVolatileLong(access, handle, offset, fromLongIndex)) >>> fromIndex;
+        long fromLongIndex = longWithThisBit(fromIndex);
+        long l = maskClearBits(fromLongIndex, readVolatileLong(access, handle, offset, fromLongIndex)) >>> fromIndex;
         if (l != 0) {
             return fromIndex + numberOfTrailingZeros(l); // Return the index of the next clear bit
         }
         for (long i = fromLongIndex + 1; i < longLength; i++) {
-            l = ~readLong(access, handle, offset, i);
+            l = maskClearBits(i, readLong(access, handle, offset, i));
             if (l != 0)
                 return firstBit(i) + numberOfTrailingZeros(l); // Return the index of the next clear bit
         }
@@ -488,13 +513,13 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     @Override
     public <T> long setNextClearBit(Access<T> access, T handle, long offset, long fromIndex) {
         checkFromIndex(fromIndex);
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength)
+        if (fromIndex >= logicalSize)
             return NOT_FOUND;
+        long fromLongIndex = longWithThisBit(fromIndex);
         long fromByteIndex = firstByte(offset, fromLongIndex);
         while (true) {
             long w = access.readVolatileLong(handle, fromByteIndex);
-            long l = (~w) >>> fromIndex;
+            long l = maskClearBits(fromLongIndex, w) >>> fromIndex;
             if (l != 0) {
                 long indexOfClearBit =
                         fromIndex + numberOfTrailingZeros(l);
@@ -511,7 +536,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
             long byteIndex = firstByte(offset, i);
             while (true) {
                 long w = access.readLong(handle, byteIndex);
-                long l = ~w;
+                long l = maskClearBits(i, w);
                 if (l != 0) {
                     long indexOfClearBit = firstBit(i) + numberOfTrailingZeros(l);
                     long mask = singleBit(indexOfClearBit);
@@ -530,11 +555,13 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     public <T> long previousSetBit(Access<T> access, T handle, long offset, long fromIndex) {
         if (checkNotFoundIndex(fromIndex))
             return NOT_FOUND;
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength) {
+        long fromLongIndex;
+        if (fromIndex >= logicalSize) {
             // Handle "index out of bounds" situation similar to java.util.BitSet
+            fromIndex = logicalSize - 1;
             fromLongIndex = longLength - 1;
-            fromIndex = logicalSize() - 1;
+        } else {
+            fromLongIndex = longWithThisBit(fromIndex);
         }
         // << ~fromIndex === << (63 - (fromIndex & 63))
         long l = readVolatileLong(access, handle, offset, fromLongIndex) << ~fromIndex;
@@ -552,10 +579,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     public <T> long clearPreviousSetBit(Access<T> access, T handle, long offset, long fromIndex) {
         if (checkNotFoundIndex(fromIndex))
             return NOT_FOUND;
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength) {
+        long fromLongIndex;
+        if (fromIndex >= logicalSize) {
+            fromIndex = logicalSize - 1;
             fromLongIndex = longLength - 1;
-            fromIndex = logicalSize() - 1;
+        } else {
+            fromLongIndex = longWithThisBit(fromIndex);
         }
         long fromByteIndex = firstByte(offset, fromLongIndex);
         while (true) {
@@ -594,10 +623,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     public <T> long previousClearBit(Access<T> access, T handle, long offset, long fromIndex) {
         if (checkNotFoundIndex(fromIndex))
             return NOT_FOUND;
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength) {
+        long fromLongIndex;
+        if (fromIndex >= logicalSize) {
+            fromIndex = logicalSize - 1;
             fromLongIndex = longLength - 1;
-            fromIndex = logicalSize() - 1;
+        } else {
+            fromLongIndex = longWithThisBit(fromIndex);
         }
         long l = (~readVolatileLong(access, handle, offset, fromLongIndex)) << ~fromIndex;
         if (l != 0)
@@ -614,10 +645,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
     public <T> long setPreviousClearBit(Access<T> access, T handle, long offset, long fromIndex) {
         if (checkNotFoundIndex(fromIndex))
             return NOT_FOUND;
-        long fromLongIndex = longWithThisBit(fromIndex);
-        if (fromLongIndex >= longLength) {
+        long fromLongIndex;
+        if (fromIndex >= logicalSize) {
+            fromIndex = logicalSize - 1;
             fromLongIndex = longLength - 1;
-            fromIndex = logicalSize() - 1;
+        } else {
+            fromLongIndex = longWithThisBit(fromIndex);
         }
         long fromByteIndex = firstByte(offset, fromLongIndex);
         while (true) {
@@ -653,7 +686,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public long logicalSize() {
-        return LONGS.toBits(longLength); // Return the logical size in bits
+        return logicalSize; // Return the logical size in bits
     }
 
     @Override
@@ -663,10 +696,15 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
 
     @Override
     public <T> long cardinality(Access<T> access, T handle, long offset) {
-        long count = Long.bitCount(access.readVolatileLong(handle, offset)); // Count bits in the first long
-        for (long i = 1; i < longLength; i++) {
+        long lastLongIndex = longLength - 1;
+        long firstWord = access.readVolatileLong(handle, offset);
+        if (lastLongIndex == 0)
+            return Long.bitCount(firstWord & lastWordMask);
+        long count = Long.bitCount(firstWord);
+        for (long i = 1; i < lastLongIndex; i++) {
             count += Long.bitCount(readLong(access, handle, offset, i)); // Sum the count of bits in each long
         }
+        count += Long.bitCount(readLong(access, handle, offset, lastLongIndex) & lastWordMask);
         return count; // Return the total count of set bits
     }
 
@@ -686,6 +724,8 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         if (numberOfBits == 1)
             return setNextClearBit(access, handle, offset, fromIndex);
         checkFromIndex(fromIndex);
+        if (fromIndex >= logicalSize)
+            return NOT_FOUND;
 
         int n64Complement = 64 - numberOfBits;
         long nTrailingOnes = ALL_ONES >>> n64Complement;
@@ -699,12 +739,11 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
                 return NOT_FOUND;
             byteIndex += 8;
             bitIndex = firstBit(longIndex);
-            l = w = access.readVolatileLong(handle, byteIndex);
-        } else {
-            if (longIndex >= longLength)
-                return NOT_FOUND;
             w = access.readVolatileLong(handle, byteIndex);
-            l = rightShiftOneFill(w, bitIndex);
+            l = maskForClearRunSearch(longIndex, w);
+        } else {
+            w = access.readVolatileLong(handle, byteIndex);
+            l = rightShiftOneFill(maskForClearRunSearch(longIndex, w), bitIndex);
         }
         // long loop
         while (true) {
@@ -735,7 +774,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
                             return bitIndex;
                         } else {
                             w = access.readLong(handle, byteIndex);
-                            l = rightShiftOneFill(w, bitIndex);
+                            l = rightShiftOneFill(maskForClearRunSearch(longIndex, w), bitIndex);
                         }
                     }
                     // n > trailing zeros > 0
@@ -766,7 +805,8 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
                 return NOT_FOUND;
             byteIndex += 8;
             bitIndex = firstBit(longIndex);
-            l = w = access.readLong(handle, byteIndex);
+            w = access.readLong(handle, byteIndex);
+            l = maskForClearRunSearch(longIndex, w);
         }
     }
 
@@ -786,6 +826,8 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         if (numberOfBits == 1)
             return clearNextSetBit(access, handle, offset, fromIndex);
         checkFromIndex(fromIndex);
+        if (fromIndex >= logicalSize)
+            return NOT_FOUND;
 
         int n64Complement = 64 - numberOfBits;
         long nTrailingOnes = ALL_ONES >>> n64Complement;
@@ -799,12 +841,11 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
                 return NOT_FOUND;
             byteIndex += 8;
             bitIndex = firstBit(longIndex);
-            l = w = access.readVolatileLong(handle, byteIndex);
-        } else {
-            if (longIndex >= longLength)
-                return NOT_FOUND;
             w = access.readVolatileLong(handle, byteIndex);
-            l = w >>> bitIndex;
+            l = maskSetBits(longIndex, w);
+        } else {
+            w = access.readVolatileLong(handle, byteIndex);
+            l = maskSetBits(longIndex, w) >>> bitIndex;
         }
         // long loop
         while (true) {
@@ -832,7 +873,7 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
                             return bitIndex;
                         } else {
                             w = access.readLong(handle, byteIndex);
-                            l = w >>> bitIndex;
+                            l = maskSetBits(longIndex, w) >>> bitIndex;
                         }
                     }
                     // n > trailing ones > 0
@@ -857,7 +898,8 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
                 return NOT_FOUND;
             byteIndex += 8;
             bitIndex = firstBit(longIndex);
-            l = w = access.readLong(handle, byteIndex);
+            w = access.readLong(handle, byteIndex);
+            l = maskSetBits(longIndex, w);
         }
     }
 
@@ -883,10 +925,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         long nLeadingOnes = ALL_ONES << (64 - numberOfBits);
 
         long bitIndex = fromIndex;
-        long longIndex = longWithThisBit(bitIndex);
-        if (longIndex >= longLength) {
+        long longIndex;
+        if (bitIndex >= logicalSize) {
+            bitIndex = logicalSize - 1;
             longIndex = longLength - 1;
-            bitIndex = lastBit(longIndex);
+        } else {
+            longIndex = longWithThisBit(bitIndex);
         }
         long byteIndex = firstByte(offset, longIndex);
         long w, l;
@@ -979,10 +1023,12 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         long nLeadingOnes = ALL_ONES << (64 - numberOfBits);
 
         long bitIndex = fromIndex;
-        long longIndex = longWithThisBit(bitIndex);
-        if (longIndex >= longLength) {
+        long longIndex;
+        if (bitIndex >= logicalSize) {
+            bitIndex = logicalSize - 1;
             longIndex = longLength - 1;
-            bitIndex = lastBit(longIndex);
+        } else {
+            longIndex = longWithThisBit(bitIndex);
         }
         long byteIndex = firstByte(offset, longIndex);
         long w, l;
@@ -1068,13 +1114,18 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
             if (bitIndex < 0)
                 return -1;
             long i = byteIndex;
-            long l = access.readVolatileLong(handle, offset + i) >>> bitIndex;
+            long word = access.readVolatileLong(handle, offset + i);
+            if (i + 8 == byteLength)
+                word &= lastWordMask;
+            long l = word >>> bitIndex;
             if (l != 0)
                 return found(i, bitIndex + numberOfTrailingZeros(l));
-            for (; (i += 8) < byteLength; ) {
-                l = access.readLong(handle, offset + i);
-                if (l != 0)
-                    return found(i, (i << 3) + numberOfTrailingZeros(l));
+            for (long lim = byteLength; (i += 8) < lim; ) {
+                word = access.readLong(handle, offset + i);
+                if (i + 8 == lim)
+                    word &= lastWordMask;
+                if (word != 0)
+                    return found(i, (i << 3) + numberOfTrailingZeros(word));
             }
             this.bitIndex = -1;
             return -1;
@@ -1083,7 +1134,9 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         private long found(long wordByteIndex, long index) {
             byteIndex = wordByteIndex;
             bitIndex = index + 1;
-            if ((bitIndex & 63) == 0) {
+            if (bitIndex >= logicalSize) {
+                bitIndex = -1;
+            } else if ((bitIndex & 63) == 0) {
                 byteIndex += 8;
                 if (byteIndex == byteLength)
                     bitIndex = -1;
