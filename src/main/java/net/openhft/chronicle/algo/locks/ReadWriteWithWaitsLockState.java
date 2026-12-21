@@ -11,7 +11,8 @@ package net.openhft.chronicle.algo.locks;
 public interface ReadWriteWithWaitsLockState extends ReadWriteLockState {
 
     /**
-     * Registers a wait for the lock.
+     * Registers a writer wait. Retry a failed acquisition or use {@link #deregisterWait()}
+     * when abandoning it. See {@link ReadWriteWithWaitsLockingStrategy#registerWait}.
      */
     void registerWait();
 

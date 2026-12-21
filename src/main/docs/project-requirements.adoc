@@ -98,6 +98,11 @@ The system must provide bit set implementations that operate efficiently on cont
 ** off-heap (direct `ByteBuffer`, raw pointers).
 * Implementations must be flat and cache-friendly (contiguous machine words) to support predictable scans and low tail latency.
 
+* A single-bit index must be at least zero and less than `logicalSize()`.
+  A range uses an inclusive start and an exclusive end, with `0 <= fromIndex <= toIndex <= logicalSize()`.
+  An empty range leaves the bits untouched, including at the end of the frame.
+  The single-threaded frame returns `true` for both predicates on an empty range. The concurrent frame throws `UnsupportedOperationException` for range queries.
+
 === 2.4 Memory Access (Bytes) (details for <<ALGO-FN-003>>)
 
 The system must provide a unified abstraction layer for accessing memory to decouple algorithms from the underlying storage mechanism.

@@ -33,11 +33,13 @@ public interface BitSet {
      * specified {@code toIndex} (exclusive) to the complement of its current
      * value.
      *
+     * <p>An empty range within these bounds changes no bits.
+     *
      * @param fromIndex index of the first bit to flip
      * @param toIndex   index after the last bit to flip
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
      */
     void flipRange(long fromIndex, long toIndex);
 
@@ -92,11 +94,13 @@ public interface BitSet {
      * Sets the bits from the specified {@code fromIndex} (inclusive) to the
      * specified {@code toIndex} (exclusive) to {@code true}.
      *
+     * <p>An empty range within these bounds changes no bits.
+     *
      * @param fromIndex index of the first bit to be set
      * @param toIndex   index after the last bit to be set
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
      */
     void setRange(long fromIndex, long toIndex);
 
@@ -106,6 +110,7 @@ public interface BitSet {
      * @param fromIndex index of the first bit to check
      * @param toIndex   index after the last bit to check
      * @return {@code true} if all bits in the range are set to {@code true}, {@code false} otherwise
+     * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
      */
     boolean isRangeSet(long fromIndex, long toIndex);
 
@@ -119,12 +124,14 @@ public interface BitSet {
      * Sets the bits from the specified {@code fromIndex} (inclusive) to the
      * specified {@code toIndex} (exclusive) to the specified value.
      *
+     * <p>An empty range within these bounds changes no bits.
+     *
      * @param fromIndex index of the first bit to be set
      * @param toIndex   index after the last bit to be set
      * @param value     value to set the selected bits to
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
      */
     default void setRange(long fromIndex, long toIndex, boolean value) {
         if (value) {
@@ -147,11 +154,13 @@ public interface BitSet {
      * Sets the bits from the specified {@code fromIndex} (inclusive) to the
      * specified {@code toIndex} (exclusive) to {@code false}.
      *
+     * <p>An empty range within these bounds changes no bits.
+     *
      * @param fromIndex index of the first bit to be cleared
      * @param toIndex   index after the last bit to be cleared
      * @throws IndexOutOfBoundsException if {@code fromIndex} is negative,
      *                                   or {@code fromIndex} is larger than {@code toIndex},
-     *                                   or {@code toIndex} is larger or equal to {@code size()}
+     *                                   or {@code toIndex} exceeds {@link #logicalSize()}.
      */
     void clearRange(long fromIndex, long toIndex);
 
@@ -161,6 +170,7 @@ public interface BitSet {
      * @param fromIndex index of the first bit to check
      * @param toIndex   index after the last bit to check
      * @return {@code true} if all bits in the range are cleared, {@code false} otherwise
+     * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
      */
     boolean isRangeClear(long fromIndex, long toIndex);
 

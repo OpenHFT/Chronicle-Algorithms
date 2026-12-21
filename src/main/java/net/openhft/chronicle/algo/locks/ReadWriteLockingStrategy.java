@@ -43,6 +43,7 @@ public interface ReadWriteLockingStrategy extends LockingStrategy {
      * @param t      the object being locked
      * @param offset the offset within the object
      * @return {@code true} if the lock was successfully upgraded to a write lock, {@code false} otherwise
+     * @throws UnsupportedOperationException for {@link VanillaReadWriteWithWaitsLockingStrategy}
      */
     <T> boolean tryUpgradeReadToWriteLock(Access<T> access, T t, long offset);
 
@@ -73,6 +74,7 @@ public interface ReadWriteLockingStrategy extends LockingStrategy {
      * @param access the access mechanism
      * @param t      the object being locked
      * @param offset the offset within the object
+     * @throws UnsupportedOperationException for {@link VanillaReadWriteWithWaitsLockingStrategy}
      */
     <T> void downgradeWriteToReadLock(Access<T> access, T t, long offset);
 

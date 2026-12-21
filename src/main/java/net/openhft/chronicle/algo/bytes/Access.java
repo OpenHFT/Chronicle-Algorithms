@@ -61,7 +61,9 @@ public interface Access<T> extends ReadAccess<T>, WriteAccess<T> {
 
     /**
      * Copy bytes between two addressable regions using their respective access strategies.
-     * Performs minimal work by moving data in 8/4/2/1 byte chunks.
+     * Copies forwards in 8/4/2/1 byte chunks. Supply disjoint regions, since a write into
+     * an overlapping destination can overwrite bytes that have yet to be read.
+     * An exact self-copy with the same access, handle and offset returns immediately.
      */
     static <S, T> void copy(final ReadAccess<S> sourceAccess,
                             final S source,

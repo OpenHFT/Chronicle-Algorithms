@@ -7,6 +7,7 @@ import net.openhft.chronicle.algo.bytes.Access;
 import net.openhft.chronicle.algo.bytes.Accessor;
 import net.openhft.chronicle.bytes.BytesStore;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -72,6 +73,63 @@ public class LockingStrategyTest {
             offset = accessor.offset(bytesStore, 0);
         }
         rwls().reset();
+    }
+
+    @Test
+    public void unsupportedTransitionsPreserveTheLockAndRegisteredWait() {
+        ReadWriteWithWaitsLockingStrategy strategy = VanillaReadWriteWithWaitsLockingStrategy.instance();
+        setUp(strategy, ADDRESS);
+        assertTrue(rwls().tryReadLock());
+        strategy.registerWait(access, handle, offset);
+        long readState = strategy.getState(access, handle, offset);
+        assertThrows(UnsupportedOperationException.class,
+                () -> strategy.tryUpgradeReadToWriteLock(access, handle, offset));
+        assertThrows(UnsupportedOperationException.class,
+                () -> strategy.tryUpgradeReadToWriteLockAndDeregisterWait(access, handle, offset));
+        assertEquals(readState, strategy.getState(access, handle, offset));
+        rwls().readUnlock();
+        assertTrue(strategy.tryWriteLockAndDeregisterWait(access, handle, offset));
+        long writeState = strategy.getState(access, handle, offset);
+        assertThrows(UnsupportedOperationException.class,
+                () -> strategy.downgradeWriteToReadLock(access, handle, offset));
+        assertEquals(writeState, strategy.getState(access, handle, offset));
+        rwls().writeUnlock();
+    }
+
+    @Test
+    public void failedWriterCanAbandonOrRetryItsRegistration() {
+        ReadWriteWithWaitsLockingStrategy strategy = VanillaReadWriteWithWaitsLockingStrategy.instance();
+        setUp(strategy, ADDRESS);
+        assertTrue(rwls().tryReadLock());
+        strategy.registerWait(access, handle, offset);
+        assertFalse(strategy.tryWriteLockAndDeregisterWait(access, handle, offset));
+        assertThrows(UnsupportedOperationException.class,
+                () -> strategy.tryUpgradeReadToWriteLockAndDeregisterWait(access, handle, offset));
+        assertEquals(1, strategy.waitCount(rwls().getState()));
+        strategy.deregisterWait(access, handle, offset);
+        assertEquals(0, strategy.waitCount(rwls().getState()));
+        strategy.registerWait(access, handle, offset);
+        rwls().readUnlock();
+        assertTrue(strategy.tryWriteLockAndDeregisterWait(access, handle, offset));
+        assertEquals(0, strategy.waitCount(rwls().getState()));
+        rwls().writeUnlock();
+        assertTrue(rwls().tryReadLock());
+        rwls().readUnlock();
+    }
+
+    @Test
+    public void failedUpdateUpgradeRetainsTheWaitForARetry() {
+        ReadWriteUpdateWithWaitsLockingStrategy strategy = VanillaReadWriteUpdateWithWaitsLockingStrategy.instance();
+        setUp(strategy, ADDRESS);
+        assertTrue(rwuls().tryUpdateLock());
+        assertTrue(rwls().tryReadLock());
+        strategy.registerWait(access, handle, offset);
+        assertFalse(strategy.tryUpgradeUpdateToWriteLockAndDeregisterWait(access, handle, offset));
+        assertEquals(1, strategy.waitCount(rwls().getState()));
+        rwls().readUnlock();
+        assertTrue(strategy.tryUpgradeUpdateToWriteLockAndDeregisterWait(access, handle, offset));
+        assertEquals(0, strategy.waitCount(rwls().getState()));
+        rwls().writeUnlock();
     }
 
     @AfterEach
