@@ -14,7 +14,7 @@ import java.nio.ByteOrder;
 abstract class CharSequenceAccessor
         implements Accessor.Read<CharSequence, CharSequence> {
 
-    // Accessor for String instances, depending on Java version
+    // Accessor for String instances: the char[] value on Java 8, the CharSequence chars on Java 9+
     static final Accessor.Read<? super String, ?> stringAccessor;
 
     // Singleton instance for little-endian CharSequenceAccessor
@@ -34,8 +34,10 @@ abstract class CharSequenceAccessor
     };
 
     static {
+        // On Java 9+ String.value is a byte[] that holds either LATIN1 (one byte per char) or
+        // UTF16 data, so it cannot be read as a char[]. Read the chars through the CharSequence.
         if (Jvm.isJava9Plus())
-            stringAccessor = HotSpotStringAccessor.JAVA9PLUS;
+            stringAccessor = nativeCharSequenceAccessor();
         else
             stringAccessor = HotSpotStringAccessor.JAVA8;
     }
