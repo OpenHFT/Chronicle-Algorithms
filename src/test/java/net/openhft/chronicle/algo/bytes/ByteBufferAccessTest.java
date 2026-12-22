@@ -30,6 +30,15 @@ public class ByteBufferAccessTest {
     }
 
     @Test
+    public void checkedBufferReportsTheOriginalWideOffset() {
+        ByteBuffer empty = ByteBuffer.allocate(0);
+        long offset = (long) Integer.MAX_VALUE + 1;
+        IndexOutOfBoundsException failure = assertThrows(IndexOutOfBoundsException.class,
+                () -> access.readByte(empty, offset));
+        assertTrue(String.valueOf(failure.getMessage()).contains(Long.toString(offset)));
+    }
+
+    @Test
     public void testReadShort() {
         buffer.putShort(0, (short) 12345);
         assertEquals(12345, access.readShort(buffer, 0));

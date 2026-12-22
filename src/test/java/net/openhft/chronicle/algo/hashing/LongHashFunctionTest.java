@@ -3,6 +3,8 @@
  */
 package net.openhft.chronicle.algo.hashing;
 
+import org.junit.jupiter.api.Test;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
@@ -10,8 +12,21 @@ import static java.nio.ByteOrder.*;
 import static net.openhft.chronicle.algo.bytes.Accessor.checkedCharSequenceAccess;
 import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.mock;
 
 class LongHashFunctionTest {
+
+    @Test
+    void negativeLengthIsRejectedBeforeHashDispatch() {
+        LongHashFunction probe = mock(LongHashFunction.class);
+        doCallRealMethod().when(probe).hashMemory(anyLong(), anyLong());
+        // The hash implementation is a test double and never reads memory.
+        assertThrows(IllegalArgumentException.class, () -> probe.hashMemory(0L, -1L));
+        assertThrows(IllegalArgumentException.class, () -> probe.hashMemory(0L, Long.MIN_VALUE));
+        assertEquals(0L, probe.hashMemory(0L, 0L));
+    }
 
     private static ByteOrder nonNativeOrder() {
         return nativeOrder() == LITTLE_ENDIAN ? BIG_ENDIAN : LITTLE_ENDIAN;

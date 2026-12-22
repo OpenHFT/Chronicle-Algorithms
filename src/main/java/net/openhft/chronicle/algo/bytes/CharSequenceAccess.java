@@ -10,6 +10,10 @@ import static java.nio.ByteOrder.LITTLE_ENDIAN;
 
 /**
  * Abstract class providing read access to {@link CharSequence} with support for different byte orders.
+ * <p>
+ * The sequence is presented as its UTF-16 bytes in the chosen byte order: byte offset {@code 2 * i}
+ * and {@code 2 * i + 1} are the two bytes of {@code charAt(i)}. Multi-byte reads at an odd offset
+ * start in the middle of a char and are assembled from single bytes.
  */
 abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
 
@@ -30,13 +34,18 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
     }
 
     /**
-     * Converts the given offset to an index.
+     * Converts the given byte offset to a char index without truncation.
      *
      * @param offset the offset
      * @return the index
+     * @throws IndexOutOfBoundsException if the char index is outside the int range
      */
     private static int ix(long offset) {
-        return (int) (offset >> 1);
+        long i = offset >> 1;
+        int index = (int) i;
+        if (index != i)
+            throw new IndexOutOfBoundsException("offset " + offset + " is outside the int range");
+        return index;
     }
 
     /**
@@ -90,6 +99,27 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
     }
 
     /**
+     * Reads {@code bytes} bytes starting at an odd {@code offset}, which straddles chars, and
+     * combines them in this access's byte order.
+     *
+     * @param input  the input CharSequence
+     * @param offset the odd byte offset
+     * @param bytes  the number of bytes to read, at most 8
+     * @return the unsigned value of the bytes
+     */
+    long readUnaligned(CharSequence input, long offset, int bytes) {
+        long value = 0;
+        if (byteOrder(input) == LITTLE_ENDIAN) {
+            for (int i = bytes - 1; i >= 0; i--)
+                value = (value << 8) | readUnsignedByte(input, offset + i);
+        } else {
+            for (int i = 0; i < bytes; i++)
+                value = (value << 8) | readUnsignedByte(input, offset + i);
+        }
+        return value;
+    }
+
+    /**
      * Reads an int value from the input CharSequence at the given offset.
      *
      * @param input  the input CharSequence
@@ -110,6 +140,8 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
      */
     @Override
     public int readUnsignedShort(CharSequence input, long offset) {
+        if ((offset & 1) != 0)
+            return (int) readUnaligned(input, offset, 2);
         return input.charAt(ix(offset));
     }
 
@@ -122,7 +154,7 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
      */
     @Override
     public short readShort(CharSequence input, long offset) {
-        return (short) input.charAt(ix(offset));
+        return (short) readUnsignedShort(input, offset);
     }
 
     /**
@@ -148,11 +180,15 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
 
         @Override
         public long readLong(CharSequence input, long offset) {
+            if ((offset & 1) != 0)
+                return readUnaligned(input, offset, 8);
             return getLong(input, offset, 0, 1, 2, 3);
         }
 
         @Override
         public long readUnsignedInt(CharSequence input, long offset) {
+            if ((offset & 1) != 0)
+                return readUnaligned(input, offset, 4);
             return getUnsignedInt(input, offset, 0, 1);
         }
 
@@ -178,11 +214,15 @@ abstract class CharSequenceAccess implements ReadAccess<CharSequence> {
 
         @Override
         public long readLong(CharSequence input, long offset) {
+            if ((offset & 1) != 0)
+                return readUnaligned(input, offset, 8);
             return getLong(input, offset, 3, 2, 1, 0);
         }
 
         @Override
         public long readUnsignedInt(CharSequence input, long offset) {
+            if ((offset & 1) != 0)
+                return readUnaligned(input, offset, 4);
             return getUnsignedInt(input, offset, 1, 0);
         }
 
