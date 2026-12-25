@@ -98,12 +98,17 @@ class ReadOnlyHeapByteBufferHashTest {
         ThreadMXBean bean = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         long tid = Thread.currentThread().getId();
         bean.getThreadAllocatedBytes(tid);
+        // One counter read can itself allocate on Windows Java 8.
+        long start = bean.getThreadAllocatedBytes(tid);
+        long counterCost = bean.getThreadAllocatedBytes(tid) - start;
+        if (start < 0 || counterCost < 0)
+            throw new AssertionError("Thread allocation counters are unavailable");
         long before = bean.getThreadAllocatedBytes(tid);
         long acc = hashLoop(hash, slice, 10_000);
         long after = bean.getThreadAllocatedBytes(tid);
 
         assertEquals(expected, hash.hashBytes(slice, 3, 48));
-        assertEquals(0L, after - before,
+        assertEquals(counterCost, after - before,
                 "Steady-state hashing beyond limit on a read-only heap buffer must not allocate (warm="
                         + warm + ", acc=" + acc + ")");
         assertEquals(3, slice.position());
