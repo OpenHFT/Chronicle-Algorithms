@@ -1111,44 +1111,39 @@ public final class ConcurrentFlatBitSetFrame implements BitSetFrame {
         @Override
         public <T> long next(Access<T> access, T handle, long offset) {
             long bitIndex = this.bitIndex;
-            if (bitIndex >= 0) {
-                long i = byteIndex;
-                long word = access.readVolatileLong(handle, offset + i);
+            if (bitIndex < 0)
+                return -1;
+            long i = byteIndex;
+            long word = access.readVolatileLong(handle, offset + i);
+            if (i + 8 == byteLength)
+                word &= lastWordMask;
+            long l = word >>> bitIndex;
+            if (l != 0)
+                return found(i, bitIndex + numberOfTrailingZeros(l));
+            for (; (i += 8) < byteLength; ) {
+                word = access.readLong(handle, offset + i);
                 if (i + 8 == byteLength)
                     word &= lastWordMask;
-                long l = word >>> bitIndex;
-                if (l != 0) {
-                    int trailingZeros = numberOfTrailingZeros(l);
-                    long index = bitIndex + trailingZeros;
-                    if (index + 1 >= logicalSize) {
-                        this.bitIndex = -1;
-                    } else if (((this.bitIndex = index + 1) & 63) == 0) {
-                        if ((byteIndex = i + 8) == byteLength)
-                            this.bitIndex = -1;
-                    }
-                    return index;
-                }
-                for (long lim = byteLength; (i += 8) < lim; ) {
-                    word = access.readLong(handle, offset + i);
-                    if (i + 8 == lim)
-                        word &= lastWordMask;
-                    if (word != 0) {
-                        int trailingZeros = numberOfTrailingZeros(word);
-                        long index = (i << 3) + trailingZeros;
-                        if (index + 1 >= logicalSize) {
-                            this.bitIndex = -1;
-                        } else if (((this.bitIndex = index + 1) & 63) != 0) {
-                            byteIndex = i;
-                        } else {
-                            if ((byteIndex = i + 8) == lim)
-                                this.bitIndex = -1;
-                        }
-                        return index;
-                    }
-                }
+                if (word != 0)
+                    return found(i, (i << 3) + numberOfTrailingZeros(word));
             }
             this.bitIndex = -1;
             return -1;
+        }
+
+        private long found(long wordByteIndex, long index) {
+            byteIndex = wordByteIndex;
+            if (index + 1 >= logicalSize) {
+                bitIndex = -1;
+                return index;
+            }
+            bitIndex = index + 1;
+            if ((bitIndex & 63) == 0) {
+                byteIndex += 8;
+                if (byteIndex == byteLength)
+                    bitIndex = -1;
+            }
+            return index;
         }
     }
 }
