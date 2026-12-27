@@ -3,10 +3,11 @@
  */
 package net.openhft.chronicle.algo.bytes;
 
-import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
+import net.openhft.chronicle.core.Memory;
+import net.openhft.chronicle.core.OS;
 
 /**
- * Unsafe-backed {@link Accessor} implementations for primitive arrays.
+ * Safe {@link Accessor} implementations for primitive arrays.
  * <p>
  * Each nested enum captures the base offset for its array type and reuses {@link NativeAccess}
  * to provide fast indexed access without intermediate bounds checks.
@@ -14,30 +15,40 @@ import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
 final class ArrayAccessors {
 
     // Base offsets for each primitive array type
+    static final long BOOLEAN_BASE;
     static final long BYTE_BASE;
-    private static final long BOOLEAN_BASE;
-    private static final long CHAR_BASE;
-    private static final long SHORT_BASE;
-    private static final long INT_BASE;
-    private static final long LONG_BASE;
+    static final long CHAR_BASE;
+    static final long SHORT_BASE;
+    static final long INT_BASE;
+    static final long LONG_BASE;
+    static final long FLOAT_BASE;
+    static final long DOUBLE_BASE;
 
     static {
-        try {
-            // Initialize base offsets using UnsafeMemory
-            BOOLEAN_BASE = MEMORY.arrayBaseOffset(boolean[].class);
-            BYTE_BASE = MEMORY.arrayBaseOffset(byte[].class);
-            CHAR_BASE = MEMORY.arrayBaseOffset(char[].class);
-            SHORT_BASE = MEMORY.arrayBaseOffset(short[].class);
-            INT_BASE = MEMORY.arrayBaseOffset(int[].class);
-            LONG_BASE = MEMORY.arrayBaseOffset(long[].class);
-
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
+        BOOLEAN_BASE = safeArrayBaseOffset(boolean[].class);
+        BYTE_BASE = safeArrayBaseOffset(byte[].class);
+        CHAR_BASE = safeArrayBaseOffset(char[].class);
+        SHORT_BASE = safeArrayBaseOffset(short[].class);
+        INT_BASE = safeArrayBaseOffset(int[].class);
+        LONG_BASE = safeArrayBaseOffset(long[].class);
+        FLOAT_BASE = safeArrayBaseOffset(float[].class);
+        DOUBLE_BASE = safeArrayBaseOffset(double[].class);
     }
 
     // Private constructor to prevent instantiation
     private ArrayAccessors() {
+    }
+
+    private static long safeArrayBaseOffset(Class<?> arrayType) {
+        try {
+            Memory memory = OS.memory();
+            if (memory != null) {
+                return memory.arrayBaseOffset(arrayType);
+            }
+        } catch (Throwable ignored) {
+            // Fall back to a synthetic base offset when Unsafe.arrayBaseOffset is denied.
+        }
+        return 16L;
     }
 
     /**

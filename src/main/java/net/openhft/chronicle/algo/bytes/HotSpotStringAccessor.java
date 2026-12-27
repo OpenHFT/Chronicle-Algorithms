@@ -3,15 +3,18 @@
  */
 package net.openhft.chronicle.algo.bytes;
 
+import net.openhft.chronicle.core.Jvm;
+import net.openhft.chronicle.core.Memory;
+import net.openhft.chronicle.core.OS;
+
 import java.lang.reflect.Field;
 
-import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
-
 /**
- * Provides read access to the underlying {@code char[]} value array of a String instance.
- * This is only valid on Java 8. On Java 9+ the value is a compact {@code byte[]}
- * (LATIN1 or UTF16), which cannot be read with the {@code char[]} layout, so Strings are read
- * through {@link CharSequenceAccessor} instead.
+ * Provides read access to the underlying {@code char[]} value array of a Java 8 {@link String}.
+ * On Java 9+ (Compact Strings, where {@code value} is a {@code byte[]}) or when
+ * {@code sun.misc.Unsafe} object-field offsets are denied, {@link #AVAILABLE} is {@code false}
+ * and {@link CharSequenceAccessor} falls back to safe {@link CharSequence} access without
+ * internal reflection or {@code Unsafe}.
  *
  * @param <T> the type of the underlying value array, {@code char[]}
  */
@@ -20,17 +23,31 @@ final class HotSpotStringAccessor<T> implements Accessor.Read<String, T> {
     // Singleton instance for Java 8 (char array) string representation
     public static final HotSpotStringAccessor<char[]> JAVA8 = new HotSpotStringAccessor<>();
 
+    // Singleton instance retained for package compatibility
+    public static final HotSpotStringAccessor<byte[]> JAVA9PLUS = new HotSpotStringAccessor<>();
+
+    static final boolean AVAILABLE;
     // Offset of the value field within the String class
     private static final long valueOffset;
 
     static {
-        try {
-            // Retrieve the offset of the value field within the String class
-            Field valueField = String.class.getDeclaredField("value");
-            valueOffset = MEMORY.objectFieldOffset(valueField);
-        } catch (NoSuchFieldException e) {
-            throw new AssertionError(e);
+        long offset = -1L;
+        boolean available = false;
+        if (!Jvm.isJava9Plus()) {
+            try {
+                // Retrieve the offset of the value field within the String class
+                Field valueField = String.class.getDeclaredField("value");
+                Memory memory = OS.memory();
+                if (valueField.getType() == char[].class && memory != null) {
+                    offset = memory.objectFieldOffset(valueField);
+                    available = offset >= 0L;
+                }
+            } catch (Throwable ignored) {
+                // Fall back to safe CharSequenceAccessor when String internals or Unsafe are unavailable.
+            }
         }
+        valueOffset = offset;
+        AVAILABLE = available;
     }
 
     // Private constructor to prevent instantiation
@@ -56,7 +73,11 @@ final class HotSpotStringAccessor<T> implements Accessor.Read<String, T> {
     @SuppressWarnings("unchecked")
     @Override
     public T handle(String source) {
-        return MEMORY.getObject(source, valueOffset);
+        if (!AVAILABLE) {
+            throw new UnsupportedOperationException(
+                    "HotSpotStringAccessor is unavailable on Java 9+ or when sun.misc.Unsafe is denied");
+        }
+        return OS.memory().getObject(source, valueOffset);
     }
 
     /**

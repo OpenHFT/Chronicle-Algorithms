@@ -3,9 +3,9 @@
  */
 package net.openhft.chronicle.algo.bytes;
 
-import java.nio.ByteBuffer;
+import net.openhft.chronicle.core.OS;
 
-import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
+import java.nio.ByteBuffer;
 
 /**
  * Interface providing accessor implementations for {@link ByteBuffer}.
@@ -80,7 +80,7 @@ interface ByteBufferAccessor<T> extends Accessor.Full<ByteBuffer, T> {
          */
         @Override
         public long offset(ByteBuffer buffer, long bufferIndex) {
-            return MEMORY.address(buffer) + bufferIndex;
+            return OS.memory().address(buffer) + bufferIndex;
         }
     }
 
