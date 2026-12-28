@@ -373,7 +373,9 @@ public abstract class LongHashFunction implements Serializable {
 
     /**
      * Returns the hash code for bytes of the specified subsequence of the given {@code String}'s
-     * underlying {@code char} array.
+     * {@code char}s, as if they were in a {@code char} array: the result is the same as
+     * {@link #hashChars(char[], int, int) hashChars(input.toCharArray(), off, len)}, also on
+     * Java 9+ where a Latin-1 {@code String} stores its chars compactly.
      *
      * @param input the string which bytes to hash
      * @param off   index of the first {@code char} in the subsequence to hash
@@ -385,6 +387,11 @@ public abstract class LongHashFunction implements Serializable {
      */
     public long hashChars(@NotNull String input, int off, int len) {
         checkArrayOffs(input.length(), off, len);
+        if (this instanceof NativeUtf16.BuiltIn) {
+            byte[] bytes = NativeUtf16.bytes(input);
+            if (bytes != null)
+                return hashBytes(bytes, off * 2, len * 2);
+        }
         return hash(stringAccessor(), input, off, len);
     }
 

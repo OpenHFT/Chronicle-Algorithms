@@ -305,7 +305,7 @@ class MurmurHash_3 {
     /**
      * Implementation of LongHashFunction using MurmurHash3.
      */
-    private static class AsLongHashFunction extends LongHashFunction {
+    private static class AsLongHashFunction extends LongHashFunction implements NativeUtf16.BuiltIn {
         // Singleton instance of AsLongHashFunction
         public static final AsLongHashFunction INSTANCE = new AsLongHashFunction();
         private static final long serialVersionUID = 0L;

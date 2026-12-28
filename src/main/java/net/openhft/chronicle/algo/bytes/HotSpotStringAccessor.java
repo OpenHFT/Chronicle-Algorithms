@@ -8,18 +8,17 @@ import java.lang.reflect.Field;
 import static net.openhft.chronicle.core.UnsafeMemory.MEMORY;
 
 /**
- * Provides read access to the underlying value array of a String instance.
- * This class supports both Java 8 (char array) and Java 9+ (byte array) string implementations.
+ * Provides read access to the underlying {@code char[]} value array of a String instance.
+ * This is only valid on Java 8. On Java 9+ the value is a compact {@code byte[]}
+ * (LATIN1 or UTF16), which cannot be read with the {@code char[]} layout, so Strings are read
+ * through {@link CharSequenceAccessor} instead.
  *
- * @param <T> the type of the underlying value array, either char[] or byte[]
+ * @param <T> the type of the underlying value array, {@code char[]}
  */
 final class HotSpotStringAccessor<T> implements Accessor.Read<String, T> {
 
     // Singleton instance for Java 8 (char array) string representation
     public static final HotSpotStringAccessor<char[]> JAVA8 = new HotSpotStringAccessor<>();
-
-    // Singleton instance for Java 9+ (byte array) string representation
-    public static final HotSpotStringAccessor<byte[]> JAVA9PLUS = new HotSpotStringAccessor<>();
 
     // Offset of the value field within the String class
     private static final long valueOffset;
