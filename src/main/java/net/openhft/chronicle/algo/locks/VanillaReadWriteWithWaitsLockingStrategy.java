@@ -150,6 +150,7 @@ public final class VanillaReadWriteWithWaitsLockingStrategy extends AbstractRead
      * @param offset The offset within the input
      * @param <T>    The type of the input handle
      * @return True if the upgrade was successful, false otherwise
+     * @throws UnsupportedOperationException this strategy does not support read-to-write upgrades
      */
     @Override
     public <T> boolean tryUpgradeReadToWriteLock(Access<T> access, T t, long offset) {
@@ -205,6 +206,7 @@ public final class VanillaReadWriteWithWaitsLockingStrategy extends AbstractRead
      * @param t      The input handle
      * @param offset The offset within the input
      * @param <T>    The type of the input handle
+     * @throws UnsupportedOperationException this strategy does not support write-to-read downgrades
      */
     @Override
     public <T> void downgradeWriteToReadLock(Access<T> access, T t, long offset) {
@@ -319,6 +321,7 @@ public final class VanillaReadWriteWithWaitsLockingStrategy extends AbstractRead
      * @param offset The offset within the input
      * @param <T>    The type of the input handle
      * @return True if the write lock was acquired and wait was deregistered, false otherwise
+     * @throws IllegalMonitorStateException if the lock is available but there is no registered writer wait
      */
     @Override
     public <T> boolean tryWriteLockAndDeregisterWait(
@@ -345,6 +348,7 @@ public final class VanillaReadWriteWithWaitsLockingStrategy extends AbstractRead
      * @param offset The offset within the input
      * @param <T>    The type of the input handle
      * @return True if the upgrade and wait deregistration were successful, false otherwise
+     * @throws UnsupportedOperationException this strategy does not support the upgrade and leaves the wait registered
      */
     @Override
     public <T> boolean tryUpgradeReadToWriteLockAndDeregisterWait(

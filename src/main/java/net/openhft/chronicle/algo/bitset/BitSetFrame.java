@@ -216,6 +216,7 @@ public interface BitSetFrame {
      * @param fromIndex the index of the first bit to check
      * @param toIndex   the index after the last bit to check
      * @return {@code true} if all bits in the specified range are set to {@code true}, {@code false} otherwise
+     * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
      */
     <T> boolean isRangeSet(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 
@@ -244,6 +245,7 @@ public interface BitSetFrame {
      * @param fromIndex the index of the first bit to check
      * @param toIndex   the index after the last bit to check
      * @return {@code true} if all bits in the specified range are set to {@code false}, {@code false} otherwise
+     * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
      */
     <T> boolean isRangeClear(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 

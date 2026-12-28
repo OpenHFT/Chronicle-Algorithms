@@ -21,7 +21,7 @@ public interface ReadWriteUpdateWithWaitsLockingStrategy
      * @param offset the offset of the lock state within the object
      * @param <T>    the type of the object containing the lock
      * @return {@code true} if the lock was successfully upgraded and the wait state deregistered,
-     * {@code false} otherwise
+     * {@code false} if the attempt failed and the wait remains registered
      */
     <T> boolean tryUpgradeUpdateToWriteLockAndDeregisterWait(
             Access<T> access, T t, long offset);

@@ -26,6 +26,13 @@ public class ConcurrentFlatBitSetFrameTest {
     }
 
     @Test
+    public void publicRangeQueriesFollowTheSelectedFrame() {
+        BitSet bits = new ReusableBitSet(bitSetFrame, access, handle, 0);
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> bits.isRangeSet(0, 3));
+        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> bits.isRangeClear(0, 3));
+    }
+
+    @Test
     public void testFlip() {
         long bitIndex = 5L;
         long byteIndex = bitIndex / 64;
