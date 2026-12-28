@@ -148,6 +148,11 @@ long nextSet = bitSet.nextSetBit(0); // 1
 
 The `net.openhft.chronicle.algo.bytes` package provides a unified `Access` and `Accessor` abstraction to read and write primitives from various underlying sources without creating objects. This enables zero-allocation operations across heterogeneous data types.
 
+Read-only heap buffers can be hashed over their remaining bytes or an explicit range within capacity.
+An explicit range past the buffer limit reads the backing array directly without allocating a duplicate view and preserves the caller's mark, position, limit and order.
+`Access.copy` and `Access.equivalent` operate on the bytes in storage order even when the accessors use different byte orders.
+Checked buffer and character-sequence accessors reject offsets whose index cannot fit in an `int`.
+
 === Supported Sources
 
 * **Native memory** – Direct access via `Unsafe`.
