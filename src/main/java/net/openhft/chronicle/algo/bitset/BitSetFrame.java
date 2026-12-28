@@ -28,6 +28,7 @@ public interface BitSetFrame {
      * @param handle   the handle to the bit set
      * @param offset   the offset in the bit set
      * @param bitIndex the index of the bit to flip
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     <T> void flip(Access<T> access, T handle, long offset, long bitIndex);
 
@@ -36,12 +37,16 @@ public interface BitSetFrame {
      * specified {@code toIndex} (exclusive) to the complement of its current
      * value.
      *
+     * <p>An empty range within the frame changes no bits.
+     *
      * @param <T>       the type of the handle
      * @param access    the access object
      * @param handle    the handle to the bit set
      * @param offset    the offset in the bit set
      * @param fromIndex the index of the first bit to flip
      * @param toIndex   the index after the last bit to flip
+     * @throws IndexOutOfBoundsException if the range starts below zero,
+     *         its end precedes its start, or its end exceeds {@link #logicalSize()}
      */
     <T> void flipRange(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 
@@ -53,6 +58,7 @@ public interface BitSetFrame {
      * @param handle   the handle to the bit set
      * @param offset   the offset in the bit set
      * @param bitIndex the index of the bit to set
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     <T> void set(Access<T> access, T handle, long offset, long bitIndex);
 
@@ -65,6 +71,7 @@ public interface BitSetFrame {
      * @param offset   the offset in the bit set
      * @param bitIndex the index of the bit to set
      * @return {@code true} if the bit was {@code false} and is now set to {@code true}, {@code false} if the bit was already {@code true}
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     <T> boolean setIfClear(Access<T> access, T handle, long offset, long bitIndex);
 
@@ -77,6 +84,7 @@ public interface BitSetFrame {
      * @param offset   the offset in the bit set
      * @param bitIndex the index of the bit to clear
      * @return {@code true} if the bit was {@code true} and is now cleared, {@code false} if the bit was already {@code false}
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     <T> boolean clearIfSet(Access<T> access, T handle, long offset, long bitIndex);
 
@@ -89,6 +97,7 @@ public interface BitSetFrame {
      * @param offset   the offset in the bit set
      * @param bitIndex the index of the bit to set
      * @param value    the boolean value to set the bit to
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     default <T> void set(Access<T> access, T handle, long offset, long bitIndex, boolean value) {
         if (value) {
@@ -102,12 +111,16 @@ public interface BitSetFrame {
      * Sets the bits from the specified {@code fromIndex} (inclusive) to the
      * specified {@code toIndex} (exclusive) to {@code true}.
      *
+     * <p>An empty range within the frame changes no bits.
+     *
      * @param <T>       the type of the handle
      * @param access    the access object
      * @param handle    the handle to the bit set
      * @param offset    the offset in the bit set
      * @param fromIndex the index of the first bit to set
      * @param toIndex   the index after the last bit to set
+     * @throws IndexOutOfBoundsException if the range starts below zero,
+     *         its end precedes its start, or its end exceeds {@link #logicalSize()}
      */
     <T> void setRange(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 
@@ -125,6 +138,8 @@ public interface BitSetFrame {
      * Sets the bits from the specified {@code fromIndex} (inclusive) to the
      * specified {@code toIndex} (exclusive) to the specified value.
      *
+     * <p>An empty range within the frame changes no bits.
+     *
      * @param <T>       the type of the handle
      * @param access    the access object
      * @param handle    the handle to the bit set
@@ -132,6 +147,8 @@ public interface BitSetFrame {
      * @param fromIndex the index of the first bit to set
      * @param toIndex   the index after the last bit to set
      * @param value     the value to set the bits to
+     * @throws IndexOutOfBoundsException if the range starts below zero,
+     *         its end precedes its start, or its end exceeds {@link #logicalSize()}
      */
     default <T> void setRange(Access<T> access, T handle, long offset,
                               long fromIndex, long toIndex, boolean value) {
@@ -150,6 +167,7 @@ public interface BitSetFrame {
      * @param handle   the handle to the bit set
      * @param offset   the offset in the bit set
      * @param bitIndex the index of the bit to be cleared
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     <T> void clear(Access<T> access, T handle, long offset, long bitIndex);
 
@@ -157,12 +175,16 @@ public interface BitSetFrame {
      * Sets the bits from the specified {@code fromIndex} (inclusive) to the
      * specified {@code toIndex} (exclusive) to {@code false}.
      *
+     * <p>An empty range within the frame changes no bits.
+     *
      * @param <T>       the type of the handle
      * @param access    the access object
      * @param handle    the handle to the bit set
      * @param offset    the offset in the bit set
      * @param fromIndex the index of the first bit to be cleared
      * @param toIndex   the index after the last bit to be cleared
+     * @throws IndexOutOfBoundsException if the range starts below zero,
+     *         its end precedes its start, or its end exceeds {@link #logicalSize()}
      */
     <T> void clearRange(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 
@@ -188,6 +210,7 @@ public interface BitSetFrame {
      * @param offset   the offset in the bit set
      * @param bitIndex the bit index
      * @return the value of the bit with the specified index
+     * @throws IndexOutOfBoundsException if the index is negative or at least {@link #logicalSize()}
      */
     <T> boolean get(Access<T> access, T handle, long offset, long bitIndex);
 
@@ -209,6 +232,8 @@ public interface BitSetFrame {
      * Checks if each bit from the specified {@code fromIndex} (inclusive) to the specified {@code
      * exclusiveToIndex} is set to {@code true}.
      *
+     * <p>An empty range is true when range queries are supported.
+     *
      * @param <T>       the type of the handle
      * @param access    the access object
      * @param handle    the handle to the bit set
@@ -217,6 +242,8 @@ public interface BitSetFrame {
      * @param toIndex   the index after the last bit to check
      * @return {@code true} if all bits in the specified range are set to {@code true}, {@code false} otherwise
      * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
+     * @throws IndexOutOfBoundsException if the query is supported and the range starts below zero,
+     *         its end precedes its start, or its end exceeds {@link #logicalSize()}
      */
     <T> boolean isRangeSet(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 
@@ -238,6 +265,8 @@ public interface BitSetFrame {
      * Checks if each bit from the specified {@code fromIndex} (inclusive) to the specified {@code
      * exclusiveToIndex} is set to {@code false}.
      *
+     * <p>An empty range is true when range queries are supported.
+     *
      * @param <T>       the type of the handle
      * @param access    the access object
      * @param handle    the handle to the bit set
@@ -246,6 +275,8 @@ public interface BitSetFrame {
      * @param toIndex   the index after the last bit to check
      * @return {@code true} if all bits in the specified range are set to {@code false}, {@code false} otherwise
      * @throws UnsupportedOperationException when backed by {@link ConcurrentFlatBitSetFrame}
+     * @throws IndexOutOfBoundsException if the query is supported and the range starts below zero,
+     *         its end precedes its start, or its end exceeds {@link #logicalSize()}
      */
     <T> boolean isRangeClear(Access<T> access, T handle, long offset, long fromIndex, long toIndex);
 
